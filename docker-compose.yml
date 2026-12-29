@@ -1,0 +1,42 @@
+services:
+  valutazione-partecipativa:
+    image: valutazione-partecipativa:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: valutazione_partecipativa_app
+    ports:
+      - "${APP_PORT:-8005}:8000"
+    environment:
+      - SECRET_KEY=${SECRET_KEY:-cambia-questa-chiave-con-una-stringa-casuale-sicura}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/valutazione.db}
+      - UPLOAD_DIR=${UPLOAD_DIR:-/app/data/attachments}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8000,http://localhost:8005,http://127.0.0.1:5173,http://127.0.0.1:8000,http://127.0.0.1:8005}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-coordinamento@ente.example.it}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-CambiaQuestaPassword2026!}
+      - ADMIN_FULL_NAME=${ADMIN_FULL_NAME:-Struttura di Coordinamento}
+      - ADMIN_JOB_TITLE=${ADMIN_JOB_TITLE:-Ufficio di Coordinamento Valutazione Partecipativa}
+      - ADMIN_PHONE=${ADMIN_PHONE:-}
+      - ORG_NAME=${ORG_NAME:-Ente Pubblico}
+      - ORG_SUBTITLE=${ORG_SUBTITLE:-Struttura di Coordinamento}
+      - ORG_ACRONYM=${ORG_ACRONYM:-PA}
+      - ORG_OFFICE=${ORG_OFFICE:-Ufficio Valutazione Partecipativa e Performance}
+      - ORG_ADDRESS=${ORG_ADDRESS:-}
+      - ORG_EMAIL=${ORG_EMAIL:-valutazionepartecipativa@ente.example.it}
+      - ORG_PEC=${ORG_PEC:-}
+      - ORG_PORTAL_URL=${ORG_PORTAL_URL:-}
+      - PLATFORM_URL=${PLATFORM_URL:-http://localhost:8005}
+      - ORG_REGULATORY_REF=${ORG_REGULATORY_REF:-Ai sensi del D.Lgs. n. 150/2009 e s.m.i. e del PIAO vigente}
+      - PRIMARY_COLOR=${PRIMARY_COLOR:-#0066cc}
+      - PRIMARY_DARK_COLOR=${PRIMARY_DARK_COLOR:-#004080}
+      - ACCENT_COLOR=${ACCENT_COLOR:-#f59e0b}
+      - ACCENT_SECONDARY_COLOR=${ACCENT_SECONDARY_COLOR:-#004080}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: 0 102 204;
+  --brand-primary-dark: 0 64 128;
+  --brand-accent: 245 158 11;
+  --brand-accent-secondary: 0 64 128;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900;
+  }
+}
+
+/* Custom scrollbars and PA badge animations */
+.badge-pulse {
+  animation: pulse-border 2s infinite;
+}
+
+@keyframes pulse-border {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--brand-primary) / 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(var(--brand-primary) / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--brand-primary) / 0);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background-color: white !important;
+    color: black !important;
+  }
+}
