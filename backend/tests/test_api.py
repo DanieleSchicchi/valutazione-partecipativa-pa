@@ -822,3 +822,81 @@ def test_campaign_guidelines_and_communications_and_bugs(test_fixtures):
         json={"status": "RISOLTO", "developer_notes": "Risolto"}
     ).json()["status"] == "RISOLTO"
     assert client.delete(f"/api/support/bugs/{bug['id']}", headers=coord_headers).status_code == 200
+
+
+def test_campaign_custom_dates_creation_and_update(test_fixtures):
+    coord_headers = _login(ADMIN_EMAIL, ADMIN_PASSWORD)
+    camps = client.get("/api/campaigns", headers=coord_headers).json()
+    next_year = max(c["year"] for c in camps) + 1
+
+    # 1. Invalid range (start_date > end_date) must fail with 400
+    bad_res = client.post(
+        "/api/campaigns",
+        headers=coord_headers,
+        json={
+            "year": next_year,
+            "start_date": f"{next_year}-09-01",
+            "end_date": f"{next_year}-03-01",
+            "inherit_departments": False,
+            "is_active": False
+        }
+    )
+    assert bad_res.status_code == 400
+
+    # 2. Create campaign with custom start/end dates
+    custom_res = client.post(
+        "/api/campaigns",
+        headers=coord_headers,
+        json={
+            "year": next_year,
+            "start_date": f"{next_year}-03-15",
+            "end_date": f"{next_year}-11-30",
+            "inherit_departments": False,
+            "is_active": False
+        }
+    )
+    assert custom_res.status_code == 200
+    camp = custom_res.json()
+    assert camp["start_date"] == f"{next_year}-03-15"
+    assert camp["end_date"] == f"{next_year}-11-30"
+
+    # 3. Update dates (e.g. deadline extension / proroga) via PUT /api/campaigns/{id}
+    ext_end = f"{next_year + 1}-01-31"
+    upd_res = client.put(
+        f"/api/campaigns/{camp['id']}",
+        headers=coord_headers,
+        json={
+            "start_date": f"{next_year}-04-01",
+            "end_date": ext_end,
+            "title": f"Valutazione Partecipativa {next_year} (Prorogata)"
+        }
+    )
+    assert upd_res.status_code == 200
+    updated = upd_res.json()
+    assert updated["start_date"] == f"{next_year}-04-01"
+    assert updated["end_date"] == ext_end
+    assert "Prorogata" in updated["title"]
+
+    # 4. Reject invalid update (start > end)
+    bad_upd = client.put(
+        f"/api/campaigns/{camp['id']}",
+        headers=coord_headers,
+        json={"start_date": f"{next_year + 2}-01-01", "end_date": f"{next_year}-06-01"}
+    )
+    assert bad_upd.status_code == 400
+
+    # 5. Reject setting an expired end_date on the active campaign
+    active_camp = client.get("/api/campaigns/active", headers=coord_headers).json()
+    bad_active_upd = client.put(
+        f"/api/campaigns/{active_camp['id']}",
+        headers=coord_headers,
+        json={"end_date": "2020-12-31"}
+    )
+    assert bad_active_upd.status_code == 400
+
+    # 6. Verify audit log recorded MODIFICA_DATE_ANNUALITA
+    audit_actions = [a["action_type"] for a in client.get("/api/campaigns/audit-logs", headers=coord_headers).json()]
+    assert "MODIFICA_DATE_ANNUALITA" in audit_actions
+
+    # Cleanup empty test campaign
+    assert client.delete(f"/api/campaigns/{camp['id']}", headers=coord_headers).status_code == 200

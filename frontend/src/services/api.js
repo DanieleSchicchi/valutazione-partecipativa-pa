@@ -310,6 +310,10 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(data)
   }),
+  updateCampaign: (id, data) => request(`/campaigns/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
   activateCampaign: (id) => request(`/campaigns/${id}/activate`, {
     method: 'POST'
   }),

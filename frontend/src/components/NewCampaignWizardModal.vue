@@ -67,17 +67,17 @@
           <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
               <span>📅</span>
-              <span>Parametri Solari e Vigenza Amministrativa</span>
+              <span>Parametri Temporali e Vigenza Amministrativa</span>
             </h4>
             <p class="text-slate-500 text-[11px]">
-              La Valutazione Partecipativa opera rigorosamente su base annuale progressiva dal 1° Gennaio al 31 Dicembre.
+              Le date sono precompilate sull'anno solare (1° Gennaio – 31 Dicembre), ma possono essere personalizzate liberamente dalla Struttura di Coordinamento.
             </p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Year -->
             <div>
-              <label class="block font-bold text-slate-700 uppercase mb-1">Anno Solare *</label>
+              <label class="block font-bold text-slate-700 uppercase mb-1">Anno di Riferimento *</label>
               <div class="relative">
                 <input
                   :value="form.year"
@@ -95,24 +95,27 @@
 
             <!-- Start Date -->
             <div>
-              <label class="block font-bold text-slate-700 uppercase mb-1">Data Inizio Ciclo</label>
+              <label class="block font-bold text-slate-700 uppercase mb-1">Data Inizio Ciclo *</label>
               <input
-                :value="`01/01/${form.year}`"
-                disabled
-                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 cursor-not-allowed"
+                v-model="form.startDate"
+                type="date"
+                required
+                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-italia-blue"
               />
-              <p class="text-[10px] text-slate-500 mt-1">Inizio d'ufficio anno solare.</p>
+              <p class="text-[10px] text-slate-500 mt-1">Personalizzabile (predefinita: 01/01/{{ form.year }}).</p>
             </div>
 
             <!-- End Date -->
             <div>
-              <label class="block font-bold text-slate-700 uppercase mb-1">Data Fine (Chiusura Auto)</label>
+              <label class="block font-bold text-slate-700 uppercase mb-1">Data Fine (Chiusura Auto) *</label>
               <input
-                :value="`31/12/${form.year}`"
-                disabled
-                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 cursor-not-allowed"
+                v-model="form.endDate"
+                type="date"
+                required
+                :min="form.startDate || undefined"
+                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-italia-blue"
               />
-              <p class="text-[10px] text-slate-500 mt-1">Chiusura automatica a consultazione.</p>
+              <p class="text-[10px] text-slate-500 mt-1">Chiusura automatica al termine indicato.</p>
             </div>
           </div>
 
@@ -425,8 +428,8 @@
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <div class="text-slate-500 text-[10px]">Vigenza Solare:</div>
-                  <div class="font-bold text-slate-800">01/01/{{ form.year }} – 31/12/{{ form.year }}</div>
+                  <div class="text-slate-500 text-[10px]">Periodo di Vigenza:</div>
+                  <div class="font-bold text-slate-800">{{ formatDateIt(form.startDate) }} – {{ formatDateIt(form.endDate) }}</div>
                 </div>
                 <div>
                   <div class="text-slate-500 text-[10px]">Stato Iniziale:</div>
@@ -469,7 +472,7 @@
               <span>Regole Istituzionali Applicate:</span>
             </div>
             <div>• <strong>Unicità dell'anno in corso:</strong> Aprendo il {{ form.year }}, l'annualità attualmente attiva verrà contestualmente archiviata.</div>
-            <div>• <strong>Chiusura automatica:</strong> Al 31/12/{{ form.year }} la valutazione si chiuderà d'ufficio e transiterà in sola consultazione.</div>
+            <div>• <strong>Chiusura automatica:</strong> Oltre il {{ formatDateIt(form.endDate) }} la valutazione si chiuderà d'ufficio e transiterà in sola consultazione (le date restano comunque modificabili dal Coordinamento).</div>
             <div>• <strong>Integrità amministrativa:</strong> Non è consentita la cancellazione di annualità; sarà possibile porre l'annualità in sospensione temporanea.</div>
           </div>
         </div>
@@ -566,9 +569,18 @@ const form = ref({
   year: 2027,
   title: '',
   description: '',
+  startDate: '',
+  endDate: '',
   isActive: true,
   notesGuidelines: ''
 })
+
+function formatDateIt(isoStr) {
+  if (!isoStr) return ''
+  const parts = isoStr.split('-')
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
+  return isoStr
+}
 
 const allDepartments = ref([])
 const selectedDepartmentIds = ref([])
@@ -597,7 +609,9 @@ watch(() => props.isOpen, async (opened) => {
     form.value = {
       year: yr,
       title: `Valutazione Partecipativa ${yr} - ${branding.org_name}`,
-      description: `Ciclo annuale di valutazione partecipativa dal 01/01/${yr} al 31/12/${yr}`,
+      description: '',
+      startDate: `${yr}-01-01`,
+      endDate: `${yr}-12-31`,
       isActive: true,
       notesGuidelines: ''
     }
@@ -709,6 +723,14 @@ function nextStep() {
       errorMsg.value = 'Il titolo istituzionale è obbligatorio'
       return
     }
+    if (!form.value.startDate || !form.value.endDate) {
+      errorMsg.value = 'Le date di inizio e fine ciclo sono obbligatorie'
+      return
+    }
+    if (form.value.startDate > form.value.endDate) {
+      errorMsg.value = 'La data di inizio non può essere successiva alla data di fine'
+      return
+    }
   }
   if (step.value === 2) {
     if (allDepartments.value.length > 0 && selectedDepartmentIds.value.length === 0) {
@@ -745,12 +767,14 @@ async function submitWizard() {
   errorMsg.value = ''
   try {
     const yr = form.value.year
+    const startDate = form.value.startDate || `${yr}-01-01`
+    const endDate = form.value.endDate || `${yr}-12-31`
     const payload = {
       year: yr,
       title: form.value.title.trim(),
-      description: form.value.description.trim() || `Ciclo annuale di valutazione partecipativa dal 01/01/${yr} al 31/12/${yr}`,
-      start_date: `${yr}-01-01`,
-      end_date: `${yr}-12-31`,
+      description: form.value.description.trim() || `Ciclo annuale di valutazione partecipativa dal ${formatDateIt(startDate)} al ${formatDateIt(endDate)}`,
+      start_date: startDate,
+      end_date: endDate,
       is_active: form.value.isActive,
       department_ids: Array.from(new Set(selectedDepartmentIds.value)),
       inherit_departments: perimeterMode.value === 'inherit',

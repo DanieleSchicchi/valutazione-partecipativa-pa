@@ -68,7 +68,7 @@
               </div>
               <div class="text-slate-600 leading-relaxed space-y-0.5">
                 <div><strong>1. Unicità dell'anno in corso:</strong> Solo <u>un anno</u> può essere attivo contemporaneamente. L'attivazione di un ciclo annuale chiude automaticamente qualsiasi altro ciclo precedente.</div>
-                <div><strong>2. Chiusura automatica al 31/12:</strong> La valutazione va dal <strong>1° Gennaio al 31 Dicembre</strong>. Superato il 31/12, la procedura si <u>chiude automaticamente</u> e transita nell'archivio storico a sola consultazione.</div>
+                <div><strong>2. Chiusura automatica a scadenza:</strong> Le date predefinite coprono l'anno solare (<strong>1° Gennaio – 31 Dicembre</strong>), ma sono <u>personalizzabili</u> dal Coordinamento (es. per avvii posticipati o proroghe). Superata la data di fine, la procedura si chiude automaticamente e transita nell'archivio storico a sola consultazione.</div>
               </div>
             </div>
           </div>
@@ -100,7 +100,7 @@
               <span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Archiviazione</span>
             </div>
             <p class="text-[11px] text-slate-600 leading-relaxed">
-              <strong>Conclude anticipatamente</strong> il ciclo (prima del 31/12) e sposta l'annualità nell'<strong>Archivio Storico</strong> in sola consultazione. I dati e i PDF restano sempre accessibili; può essere riaperta manualmente solo se l'anno non è scaduto.
+              <strong>Conclude anticipatamente</strong> il ciclo (prima della data di fine) e sposta l'annualità nell'<strong>Archivio Storico</strong> in sola consultazione. I dati e i PDF restano sempre accessibili; può essere riaperta manualmente se il termine non è scaduto (o previa proroga della data di fine).
             </p>
           </div>
 
@@ -184,20 +184,20 @@
             </h3>
 
             <p class="text-xs text-slate-600 mt-1" v-if="!activeCampaign.is_suspended">
-              Periodo di vigenza solare: <strong>01/01/{{ activeCampaign.year }}</strong> – <strong>31/12/{{ activeCampaign.year }}</strong>.
+              Periodo di vigenza: <strong>{{ formatDate(activeCampaign.start_date) }}</strong> – <strong>{{ formatDate(activeCampaign.end_date) }}</strong>.
               Le {{ activeCampaign.evaluations_count ?? 0 }} strutture partecipanti possono inserire ed aggiornare le 5 fasi procedimentali.
             </p>
             <p class="text-xs text-amber-800 mt-1 font-medium" v-else>
               ⏸️ L'annualità è posta in <strong>sospensione temporanea</strong>. Le schede delle strutture sono congelate in sola lettura. I referenti non possono apportare modifiche fino alla revoca della sospensione.
             </p>
 
-            <div class="mt-3 flex items-center gap-4 text-xs">
+            <div class="mt-3 flex items-center gap-4 text-xs flex-wrap">
               <span class="text-slate-500">
                 Avanzamento medio: <strong class="text-slate-800">{{ activeCampaign.average_progress || 0 }}%</strong>
               </span>
               <span class="text-slate-300">•</span>
               <span class="text-slate-500">
-                Termine chiusura automatica: <strong class="text-emerald-700">31/12/{{ activeCampaign.year }} (ore 23:59)</strong>
+                Termine chiusura automatica: <strong class="text-emerald-700">{{ formatDate(activeCampaign.end_date) }} (ore 23:59)</strong>
               </span>
             </div>
           </div>
@@ -221,6 +221,15 @@
             >
               <span>⏸️</span>
               <span>Metti in Sospensione</span>
+            </button>
+
+            <!-- Edit dates button -->
+            <button
+              @click="openEditDatesModal(activeCampaign)"
+              class="w-full px-4 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-all flex items-center justify-center space-x-1.5 shadow-2xs cursor-pointer"
+            >
+              <span>📅</span>
+              <span>Modifica Date</span>
             </button>
 
             <!-- Close button -->
@@ -291,7 +300,7 @@
             </span>
           </h3>
           <p class="text-xs text-slate-500 mt-0.5">
-            Gestione dei cicli solari (1° Gennaio - 31 Dicembre). Apertura, sospensione e chiusura per ciascuna annualità.
+            Gestione dei cicli di valutazione. Personalizzazione date di vigenza, apertura, sospensione e chiusura per ciascuna annualità.
           </p>
         </div>
 
@@ -344,7 +353,7 @@
                   {{ formatDate(camp.start_date) }} – {{ formatDate(camp.end_date) }}
                 </div>
                 <div class="text-[10px] text-slate-400">
-                  Cadenza annuale (1° Gen – 31 Dic)
+                  {{ isStandardSolarPeriod(camp) ? 'Anno solare standard (01/01 – 31/12)' : 'Periodo personalizzato' }}
                 </div>
               </td>
 
@@ -359,7 +368,7 @@
                   <span>IN CORSO (APERTA)</span>
                 </div>
                 <div v-else-if="camp.is_expired" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300">
-                  <span>⌛ CHIUSA AL 31/12</span>
+                  <span>⌛ SCADUTA ({{ formatDate(camp.end_date) }})</span>
                 </div>
                 <div v-else-if="isFuture(camp)" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300">
                   <span>📅 PROGRAMMATA</span>
@@ -393,6 +402,16 @@
               <!-- Action Controls -->
               <td class="py-3.5 px-4 text-right">
                 <div class="flex items-center justify-end space-x-2">
+                  <!-- Edit Dates button (always available to Coordinator) -->
+                  <button
+                    @click="openEditDatesModal(camp)"
+                    title="Personalizza data di inizio e fine (o proroga scadenza) dell'annualità"
+                    class="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] transition-all flex items-center space-x-1 shadow-2xs cursor-pointer"
+                  >
+                    <span>📅</span>
+                    <span>Date</span>
+                  </button>
+
                   <!-- Case 1: Suspended campaign -> Resume button -->
                   <button
                     v-if="camp.is_suspended"
@@ -428,7 +447,7 @@
 
                   <span 
                     v-else-if="!camp.is_active && camp.is_expired"
-                    title="L'annualità è chiusa definitivamente per decorrenza del termine del 31 Dicembre"
+                    :title="`L'annualità è scaduta il ${formatDate(camp.end_date)}. Proroga la data di fine tramite 'Date' se desideri riaprirla.`"
                     class="px-2 py-1 text-[11px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 rounded"
                   >
                     Archivio Sola Lettura
@@ -598,7 +617,7 @@
           </p>
 
           <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs">
-            Tutte le strutture partecipanti potranno nuovamente accedere e modificare le 5 Fasi procedimentali fino al 31 Dicembre.
+            Tutte le strutture partecipanti potranno nuovamente accedere e modificare le 5 Fasi procedimentali fino al <strong>{{ formatDate(resumeModal.camp?.end_date) }}</strong>.
           </div>
 
           <div class="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
@@ -646,7 +665,7 @@
           </div>
 
           <p class="text-xs text-slate-700 leading-relaxed">
-            I referenti delle strutture partecipanti potranno accedere alla scheda dell'annualità <strong>{{ activateModal.camp?.year }}</strong> e compilare o aggiornare le 5 fasi previste dal ciclo solare (1° Gennaio – 31 Dicembre).
+            I referenti delle strutture partecipanti potranno accedere alla scheda dell'annualità <strong>{{ activateModal.camp?.year }}</strong> e compilare o aggiornare le 5 fasi nel periodo <strong>{{ formatDate(activateModal.camp?.start_date) }} – {{ formatDate(activateModal.camp?.end_date) }}</strong>.
           </p>
 
           <div class="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
@@ -766,6 +785,102 @@
       </div>
     </div>
 
+    <!-- Modal: Personalizza Date Annualità -->
+    <div v-if="editDatesModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden animate-fade-in">
+        <div class="bg-gradient-to-r from-indigo-600 to-italia-dark px-6 py-4 text-white flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold flex items-center gap-2">
+              <span>📅</span>
+              <span>Personalizza Date — Annualità {{ editDatesModal.camp?.year }}</span>
+            </h3>
+            <p class="text-xs text-indigo-100 mt-0.5">
+              Modifica periodo di vigenza, scadenza o proroga del ciclo annuale
+            </p>
+          </div>
+          <button
+            @click="editDatesModal.show = false"
+            :disabled="actionLoading"
+            class="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form @submit.prevent="executeUpdateDates" class="p-6 space-y-4 text-xs">
+          <div v-if="editDatesModal.error" class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 font-semibold">
+            ⚠️ {{ editDatesModal.error }}
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 uppercase mb-1">Titolo Annualità</label>
+            <input
+              v-model="editDatesModal.title"
+              type="text"
+              required
+              class="w-full text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-italia-blue text-slate-900"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block font-bold text-slate-700 uppercase mb-1">Data Inizio Ciclo *</label>
+              <input
+                v-model="editDatesModal.start_date"
+                type="date"
+                required
+                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-italia-blue text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 uppercase mb-1">Data Fine (Chiusura Auto) *</label>
+              <input
+                v-model="editDatesModal.end_date"
+                type="date"
+                required
+                :min="editDatesModal.start_date || undefined"
+                class="w-full text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-italia-blue text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              @click="resetEditDatesToSolarYear"
+              class="text-[11px] font-bold text-italia-blue hover:underline cursor-pointer"
+            >
+              ↺ Ripristina anno solare (01/01/{{ editDatesModal.camp?.year }} – 31/12/{{ editDatesModal.camp?.year }})
+            </button>
+          </div>
+
+          <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-indigo-900 text-[11px] leading-relaxed">
+            La data di fine regola sia la <strong>chiusura automatica</strong> del ciclo, sia il segnaposto <code>{data_termine}</code> nelle comunicazioni e l'intestazione della <strong>Scheda PDF</strong>. Prorogando la data di fine di un'annualità scaduta sarà possibile riaprirla nuovamente.
+          </div>
+
+          <div class="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              @click="editDatesModal.show = false"
+              :disabled="actionLoading"
+              class="px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            >
+              Annulla
+            </button>
+            <button
+              type="submit"
+              :disabled="actionLoading"
+              class="px-5 py-2 text-xs font-bold text-white bg-italia-blue hover:bg-italia-dark rounded-lg shadow-md transition-all flex items-center space-x-1.5 cursor-pointer"
+            >
+              <span v-if="actionLoading">Salvataggio...</span>
+              <span v-else>Salva Nuove Date</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Wizard: Avvia Nuova Annualità -->
     <NewCampaignWizardModal
       :is-open="newCampModal.show"
@@ -819,6 +934,14 @@ const deactivateModal = ref({ show: false, camp: null })
 const suspendModal = ref({ show: false, camp: null })
 const resumeModal = ref({ show: false, camp: null })
 const deleteModal = ref({ show: false, camp: null })
+const editDatesModal = ref({
+  show: false,
+  camp: null,
+  title: '',
+  start_date: '',
+  end_date: '',
+  error: ''
+})
 const newCampModal = ref({
   show: false,
   year: currentYear + 1,
@@ -864,6 +987,61 @@ function isFuture(camp) {
   if (!camp.start_date) return false
   const todayStr = new Date().toISOString().slice(0, 10)
   return camp.start_date > todayStr
+}
+
+function isStandardSolarPeriod(camp) {
+  if (!camp?.start_date || !camp?.end_date || !camp?.year) return true
+  return camp.start_date === `${camp.year}-01-01` && camp.end_date === `${camp.year}-12-31`
+}
+
+function openEditDatesModal(camp) {
+  editDatesModal.value = {
+    show: true,
+    camp,
+    title: camp.title || `Valutazione Partecipativa ${camp.year}`,
+    start_date: camp.start_date || `${camp.year}-01-01`,
+    end_date: camp.end_date || `${camp.year}-12-31`,
+    error: ''
+  }
+}
+
+function resetEditDatesToSolarYear() {
+  if (!editDatesModal.value.camp) return
+  const yr = editDatesModal.value.camp.year
+  editDatesModal.value.start_date = `${yr}-01-01`
+  editDatesModal.value.end_date = `${yr}-12-31`
+  editDatesModal.value.error = ''
+}
+
+async function executeUpdateDates() {
+  if (!editDatesModal.value.camp) return
+  editDatesModal.value.error = ''
+  if (!editDatesModal.value.start_date || !editDatesModal.value.end_date) {
+    editDatesModal.value.error = 'Entrambe le date sono obbligatorie.'
+    return
+  }
+  if (editDatesModal.value.start_date > editDatesModal.value.end_date) {
+    editDatesModal.value.error = 'La data di inizio non può essere successiva alla data di fine.'
+    return
+  }
+  actionLoading.value = true
+  errorMsg.value = ''
+  successMsg.value = ''
+  try {
+    const camp = editDatesModal.value.camp
+    await api.updateCampaign(camp.id, {
+      title: editDatesModal.value.title.trim(),
+      start_date: editDatesModal.value.start_date,
+      end_date: editDatesModal.value.end_date
+    })
+    successMsg.value = `Periodo dell'annualità ${camp.year} aggiornato al ${formatDate(editDatesModal.value.start_date)} – ${formatDate(editDatesModal.value.end_date)}.`
+    editDatesModal.value.show = false
+    await fetchData()
+  } catch (err) {
+    editDatesModal.value.error = err.message || "Errore durante l'aggiornamento delle date"
+  } finally {
+    actionLoading.value = false
+  }
 }
 
 function confirmActivate(camp) {
@@ -988,6 +1166,7 @@ function formatActionType(action) {
     'CHIUSURA_ANNUALITA': 'Chiusura Manuale',
     'SOSPENSIONE_ANNUALITA': 'Messa in Sospensione',
     'RIATTIVAZIONE_ANNUALITA': 'Revoca Sospensione',
+    'MODIFICA_DATE_ANNUALITA': 'Modifica Date / Periodo',
     'NUOVA_ANNUALITA': 'Nuova Annualità',
     'CANCELLAZIONE_ANNUALITA': 'Cancellazione Annualità Vuota'
   }
@@ -998,6 +1177,7 @@ function getActionBadgeClass(action) {
   if (action === 'APERTURA_ANNUALITA') return 'bg-emerald-100 text-emerald-800'
   if (action === 'SOSPENSIONE_ANNUALITA') return 'bg-amber-100 text-amber-900 border border-amber-300'
   if (action === 'RIATTIVAZIONE_ANNUALITA') return 'bg-teal-100 text-teal-800'
+  if (action === 'MODIFICA_DATE_ANNUALITA') return 'bg-indigo-100 text-indigo-800 border border-indigo-200'
   if (action === 'CHIUSURA_ANNUALITA') return 'bg-slate-200 text-slate-800'
   if (action === 'NUOVA_ANNUALITA') return 'bg-sky-100 text-sky-800'
   if (action === 'CANCELLAZIONE_ANNUALITA') return 'bg-rose-100 text-rose-800 border border-rose-300'

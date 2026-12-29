@@ -42,7 +42,7 @@ La piattaforma è distribuita **senza alcun dato precaricato** ed è completamen
 - **Cruscotto Generale di Monitoraggio (Matrice Strutture × 5 Fasi)** con semafori di avanzamento, KPI in tempo reale, filtri, registro attività, **esportazione CSV** (UTF-8 con BOM compatibile Excel) e **download PDF** per singola struttura.
 - **Gestione Strutture (`/strutture`)**: censimento manuale, configurazione del perimetro annuale, importazione dall'anno precedente e **importazione massiva da CSV** (con template scaricabile e generazione automatica dei codici canonici).
 - **Anagrafica Referenti (`/referenti`)**: supporto multi-referente senza limiti per struttura, attivazione/disattivazione account, generatore di password casuali ed export CSV.
-- **Controllo Annualità (`/controllo-cicli`)**: apertura, chiusura, sospensione temporanea, riattivazione, raccomandazioni metodologiche e **Procedura Guidata (Wizard)** in 4 passi per l'avvio di nuove annualità.
+- **Controllo Annualità (`/controllo-cicli`)**: apertura, chiusura, sospensione temporanea, riattivazione, **personalizzazione delle date di inizio e fine ciclo (comprese eventuali proroghe)**, raccomandazioni metodologiche e **Procedura Guidata (Wizard)** in 4 passi per l'avvio di nuove annualità.
 - **Modelli & Comunicazioni (`/comunicazioni`)**: 3 modelli istituzionali predefiniti + editor di template personalizzati con segnaposto dinamici (`{ente}`, `{dipartimento}`, `{nome_referente}`, `{prestazione_scelta}`, `{data_termine}`, ecc.), live preview e invio rapido (`mailto:` singolo o cumulativo in CCN).
 - **Segnalazioni & Helpdesk (`/segnalazioni`)** e **Segnalazione Bug Software (`/segnala-bug`)**.
 

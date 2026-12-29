@@ -82,6 +82,8 @@ def build_pa_final_report_text(ev, referents=None) -> str:
     riportando fedelmente ed esattamente quanto scritto dai referenti per ciascuna delle 5 fasi.
     """
     year = ev.campaign.year if ev.campaign else datetime.now().year
+    start_str = ev.campaign.start_date.strftime("%d/%m/%Y") if (ev.campaign and ev.campaign.start_date) else f"01/01/{year}"
+    end_str = ev.campaign.end_date.strftime("%d/%m/%Y") if (ev.campaign and ev.campaign.end_date) else f"31/12/{year}"
     dept_name = ev.department.name if ev.department else "Struttura Organizzativa"
     dept_code = ev.department.code if ev.department else "N/D"
     service_name = ev.service_name.strip() if ev.service_name and ev.service_name.strip() else "In corso di individuazione"
@@ -101,7 +103,7 @@ def build_pa_final_report_text(ev, referents=None) -> str:
         *header_lines,
         "=" * 78,
         f"RELAZIONE FINALE DI VALUTAZIONE PARTECIPATIVA E SINTESI CONSOLIDATA - ANNO {year}",
-        f"(Ciclo Annuale della Performance: 1 Gennaio {year} - 31 Dicembre {year})",
+        f"(Ciclo Annuale della Performance: {start_str} - {end_str})",
         "=" * 78,
         "",
         "1. INQUADRAMENTO AMMINISTRATIVO DELLA STRUTTURA",
@@ -348,6 +350,8 @@ def generate_evaluation_pdf_bytes(ev, referents=None) -> bytes:
     story = []
 
     year = ev.campaign.year if ev.campaign else datetime.now().year
+    start_str = ev.campaign.start_date.strftime("%d/%m/%Y") if (ev.campaign and ev.campaign.start_date) else f"01/01/{year}"
+    end_str = ev.campaign.end_date.strftime("%d/%m/%Y") if (ev.campaign and ev.campaign.end_date) else f"31/12/{year}"
     dept_name = escape(ev.department.name if ev.department else "Struttura Organizzativa")
     dept_code = escape(ev.department.code if ev.department else "N/D")
     service_name_raw = ev.service_name.strip() if ev.service_name and ev.service_name.strip() else "In corso di individuazione"
@@ -377,7 +381,7 @@ def generate_evaluation_pdf_bytes(ev, referents=None) -> bytes:
             style_doc_title
         )
     )
-    subtitle_text = f"Ciclo Annuale della Performance {year} (1° Gennaio {year} – 31 Dicembre {year})"
+    subtitle_text = f"Ciclo Annuale della Performance {year} ({start_str} – {end_str})"
     if settings.ORG_REGULATORY_REF and settings.ORG_REGULATORY_REF.strip():
         subtitle_text += f" • {escape(settings.ORG_REGULATORY_REF.strip())}"
     story.append(Paragraph(subtitle_text, style_doc_subtitle))
@@ -391,7 +395,7 @@ def generate_evaluation_pdf_bytes(ev, referents=None) -> bytes:
             Paragraph("STRUTTURA / DIPARTIMENTO", style_meta_label),
             Paragraph(f"<b>{dept_name}</b> [Cod. {dept_code}]", style_meta_val),
             Paragraph("ANNUALITÀ DI ESERCIZIO", style_meta_label),
-            Paragraph(f"<b>Anno {year}</b> (01/01/{year} – 31/12/{year})", style_meta_val),
+            Paragraph(f"<b>Anno {year}</b> ({start_str} – {end_str})", style_meta_val),
         ],
         [
             Paragraph("PRESTAZIONE SOTTOPOSTA A VALUTAZIONE", style_meta_label),

@@ -7,7 +7,7 @@ from app.core.datetime_utils import utc_now
 from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Campaign, Department, Evaluation, EvaluationPhase, PHASE_TITLES, User, ActivityLog
-from app.schemas.campaign import CampaignResponse, CampaignCreate, CampaignGuidelinesUpdate
+from app.schemas.campaign import CampaignResponse, CampaignCreate, CampaignUpdate, CampaignGuidelinesUpdate
 from app.schemas.department import CampaignDepartmentsResponse, CampaignDepartmentItem, AddDepartmentToCampaignRequest
 from app.api.deps import get_current_user, require_coordinator
 
@@ -163,11 +163,20 @@ def create_campaign(
     start_d = campaign_in.start_date or date(campaign_in.year, 1, 1)
     end_d = campaign_in.end_date or date(campaign_in.year, 12, 31)
 
-    # Se l'utente richiede che sia attiva, ma il 31/12 è già trascorso, non è consentito attivarla
+    if start_d > end_d:
+        raise HTTPException(
+            status_code=400,
+            detail="La data di inizio del ciclo non può essere successiva alla data di fine."
+        )
+
+    start_fmt = start_d.strftime("%d/%m/%Y")
+    end_fmt = end_d.strftime("%d/%m/%Y")
+
+    # Se l'utente richiede che sia attiva, ma il termine di fine è già trascorso, non è consentito attivarla
     if campaign_in.is_active and end_d < today:
         raise HTTPException(
             status_code=400,
-            detail=f"Impossibile attivare l'annualità {campaign_in.year}: il termine istituzionale del 31/12/{campaign_in.year} è già trascorso."
+            detail=f"Impossibile attivare l'annualità {campaign_in.year}: il termine del {end_fmt} è già trascorso."
         )
 
     if campaign_in.is_active:
@@ -175,7 +184,7 @@ def create_campaign(
         db.query(Campaign).filter(Campaign.is_active == True).update({"is_active": False})
 
     camp_title = campaign_in.title or f"Valutazione Partecipativa {campaign_in.year} - {settings.ORG_NAME}"
-    camp_desc = campaign_in.description or f"Ciclo annuale di valutazione partecipativa dal 01/01/{campaign_in.year} al 31/12/{campaign_in.year}"
+    camp_desc = campaign_in.description or f"Ciclo annuale di valutazione partecipativa dal {start_fmt} al {end_fmt}"
 
     campaign = Campaign(
         year=campaign_in.year,
@@ -239,7 +248,7 @@ def create_campaign(
         user_id=current_user.id,
         user_name=current_user.full_name,
         action_type="NUOVA_ANNUALITA",
-        description=f"Inizializzata annualità {campaign.year} (01/01/{campaign.year} - 31/12/{campaign.year}). "
+        description=f"Inizializzata annualità {campaign.year} ({start_fmt} - {end_fmt}). "
                     f"Stato: {'APERTA / IN CORSO' if campaign.is_active else 'PROGRAMMATA'}. Generate le schede per {len(departments_to_init)} strutture.",
         created_at=utc_now()
     )
@@ -268,7 +277,7 @@ def activate_campaign(
     if camp.end_date < today:
         raise HTTPException(
             status_code=400,
-            detail=f"Impossibile aprire l'annualità {camp.year}: il termine del 31/12/{camp.year} è già scaduto."
+            detail=f"Impossibile aprire l'annualità {camp.year}: il termine del {camp.end_date.strftime('%d/%m/%Y')} è già scaduto. Proroga prima la data di fine se desideri riaprirla."
         )
 
     # Disattiva ogni altra campagna per garantire che solo UN anno sia in corso
@@ -377,7 +386,7 @@ def resume_campaign(
     if camp.end_date < today:
         raise HTTPException(
             status_code=400,
-            detail=f"Impossibile riattivare l'annualità {camp.year}: il termine del 31/12/{camp.year} è già scaduto."
+            detail=f"Impossibile riattivare l'annualità {camp.year}: il termine del {camp.end_date.strftime('%d/%m/%Y')} è già scaduto. Proroga prima la data di fine."
         )
 
     # Disattiva ogni altra campagna per garantire l'unicità dell'anno in corso
@@ -394,6 +403,67 @@ def resume_campaign(
         user_name=current_user.full_name,
         action_type="RIATTIVAZIONE_ANNUALITA",
         description=f"Revocata la sospensione per l'annualità {camp.year}. Ripristinata la piena operatività per tutte le {part_count} strutture partecipanti.",
+        created_at=utc_now()
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(camp)
+    return enrich_campaign(camp, db)
+
+
+@router.put("/{id}", response_model=CampaignResponse)
+def update_campaign(
+    id: int,
+    payload: CampaignUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_coordinator)
+):
+    """
+    Consente alla Struttura di Coordinamento di personalizzare le date di inizio e fine
+    (nonché titolo e descrizione) di un'annualità di valutazione partecipativa.
+    """
+    camp = db.query(Campaign).filter(Campaign.id == id).first()
+    if not camp:
+        raise HTTPException(status_code=404, detail="Annualità non trovata")
+
+    old_start = camp.start_date
+    old_end = camp.end_date
+    new_start = payload.start_date if payload.start_date is not None else camp.start_date
+    new_end = payload.end_date if payload.end_date is not None else camp.end_date
+
+    if new_start > new_end:
+        raise HTTPException(
+            status_code=400,
+            detail="La data di inizio del ciclo non può essere successiva alla data di fine."
+        )
+
+    today = date.today()
+    if camp.is_active and new_end < today:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Impossibile impostare la data di fine al {new_end.strftime('%d/%m/%Y')} su un'annualità attiva "
+                f"perché è già trascorsa. Chiudi prima l'annualità oppure imposta una data pari o successiva a oggi."
+            )
+        )
+
+    camp.start_date = new_start
+    camp.end_date = new_end
+    if payload.title is not None and payload.title.strip():
+        camp.title = payload.title.strip()
+    if payload.description is not None:
+        camp.description = payload.description.strip()
+
+    old_period = f"{old_start.strftime('%d/%m/%Y')} - {old_end.strftime('%d/%m/%Y')}"
+    new_period = f"{new_start.strftime('%d/%m/%Y')} - {new_end.strftime('%d/%m/%Y')}"
+
+    log = ActivityLog(
+        campaign_id=camp.id,
+        department_name=settings.ORG_NAME,
+        user_id=current_user.id,
+        user_name=current_user.full_name,
+        action_type="MODIFICA_DATE_ANNUALITA",
+        description=f"Aggiornato periodo di vigenza dell'annualità {camp.year}: da ({old_period}) a ({new_period}).",
         created_at=utc_now()
     )
     db.add(log)
@@ -501,6 +571,7 @@ def get_campaign_audit_logs(
         "CHIUSURA_ANNUALITA",
         "SOSPENSIONE_ANNUALITA",
         "RIATTIVAZIONE_ANNUALITA",
+        "MODIFICA_DATE_ANNUALITA",
         "CANCELLAZIONE_ANNUALITA"
     ]
     logs = db.query(ActivityLog).filter(

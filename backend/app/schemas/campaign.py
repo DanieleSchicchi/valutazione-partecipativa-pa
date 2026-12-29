@@ -20,6 +20,12 @@ class CampaignCreate(CampaignBase):
 class CampaignGuidelinesUpdate(BaseModel):
     notes_guidelines: Optional[str] = None
 
+class CampaignUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+
 class CampaignResponse(CampaignBase):
     model_config = ConfigDict(from_attributes=True)
 

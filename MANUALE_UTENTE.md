@@ -64,10 +64,10 @@ Nell'intestazione istituzionale sono sempre visibili:
 
 ## 3. Il Ciclo Annuale e le Regole Istituzionali
 
-La piattaforma opera rigorosamente su base annuale solare, dal **1° Gennaio al 31 Dicembre**, secondo tre regole:
+La piattaforma adotta come periodo predefinito l'anno solare (**1° Gennaio – 31 Dicembre**), con **date di inizio e fine completamente personalizzabili** dalla Struttura di Coordinamento (sia in fase di creazione sia successivamente, es. per avvii posticipati o proroghe), secondo tre regole:
 
 1. **Unicità dell'annualità in corso**: può essere attiva una sola annualità per volta. Quando il Coordinamento attiva una nuova annualità, l'eventuale annualità precedente ancora aperta viene automaticamente archiviata.
-2. **Chiusura automatica al 31/12**: superato il 31 Dicembre dell'anno di riferimento, la procedura si chiude automaticamente e transita nell'**Archivio Storico** in modalità di sola consultazione.
+2. **Chiusura automatica a scadenza**: superata la data di fine configurata per il ciclo (predefinita al 31 Dicembre), la procedura si chiude automaticamente e transita nell'**Archivio Storico** in modalità di sola consultazione. Prorogando la data di fine dal pannello *Controllo Annualità* è comunque possibile riaprirla.
 3. **Sospensione temporanea ed eliminazione**:
    - Se un'annualità contiene già dati (schede avviate, prestazioni o note inserite), non può essere eliminata ma può essere posta dal Coordinamento in **sospensione temporanea** (congelamento in sola lettura per tutte le strutture).
    - Solo le **annualità vuote** (prive di dati o attività) possono essere eliminate dal sistema.
@@ -243,13 +243,14 @@ Permette di configurare il perimetro delle strutture partecipanti per ciascuna a
 ### 5.7 Controllo Annualità e Procedura Guidata Nuova Annualità (`/controllo-cicli`)
 
 Pannello di governo dei cicli annuali:
-- **Riquadro Annualità Attiva / Sospesa**: mostra lo stato corrente, il periodo `01/01 – 31/12`, l'avanzamento medio e i comandi:
+- **Riquadro Annualità Attiva / Sospesa**: mostra lo stato corrente, il periodo configurato (`start_date – end_date`), l'avanzamento medio e i comandi:
+  - **📅 Modifica Date**: personalizza la data di inizio e la data di fine del ciclo (con aggiornamento automatico della scadenza, del PDF e del segnaposto `{data_termine}` nelle comunicazioni).
   - **⏸️ Metti in Sospensione** / **▶️ Revoca Sospensione**: congela temporaneamente o riattiva la compilazione per tutte le strutture.
   - **🔒 Chiudi Annualità**: archivia manualmente il ciclo corrente.
   - **🗑️ Elimina (Annualità Vuota)**: visibile solo se l'annualità non contiene alcun dato.
-- **Tabella Registro di Controllo delle Annualità**: elenca tutti gli anni censiti con periodo di vigenza, stato istituzionale (`IN CORSO`, `SOSPESA`, `CHIUSA AL 31/12`, `PROGRAMMATA`, `CHIUSA / ARCHIVIO`), numero di strutture inizializzate, avanzamento medio e comandi di controllo.
+- **Tabella Registro di Controllo delle Annualità**: elenca tutti gli anni censiti con periodo di vigenza, stato istituzionale (`IN CORSO`, `SOSPESA`, `SCADUTA`, `PROGRAMMATA`, `CHIUSA / ARCHIVIO`), numero di strutture inizializzate, avanzamento medio e comandi di controllo (incluso il tasto **📅 Date** su ogni riga per personalizzare o prorogare le scadenze).
 - **+ Avvia Nuova Annualità (Wizard in 4 passi)**:
-  1. *Dati Istituzionali & Periodo Solare*: anno solare progressivo automatico, titolo istituzionale, linee di indirizzo e opzione di attivazione immediata.
+  1. *Dati Istituzionali & Periodo*: anno progressivo automatico, **data di inizio e data di fine personalizzabili** (precompilate `01/01 – 31/12`), titolo istituzionale, linee di indirizzo e opzione di attivazione immediata.
   2. *Perimetro Strutture Partecipanti*: scelta rapida tra *Eredita da Anno Prec.*, *Tutte le Strutture* o selezione *Personalizzata*, con possibilità di importare un CSV direttamente dal wizard.
   3. *Metodologia e Raccomandazioni*: riepilogo delle 5 fasi e raccomandazioni metodologiche dell'anno.
   4. *Riepilogo e Avvio*: crea l'annualità e inizializza automaticamente le schede e le 5 fasi per le strutture selezionate.
